@@ -317,7 +317,7 @@ Item {
 
     width: Math.max(Style.space(28), buttonLabel.implicitWidth + Style.space(12))
     height: Style.space(24)
-    radius: Style.cornerRadius
+    radius: height / 2
     color: hot ? Style.hoverFillFor(panel.foreground, panel.foreground)
       : (selected ? Style.selectedFillFor(panel.foreground, Commons.Color.accent) : "transparent")
     borderSpec: hot ? Border.controlSpec("hover-cursor", panel.foreground, panel.foreground) : Border.none()
@@ -350,7 +350,7 @@ Item {
     default property alias content: groupRow.data
     implicitWidth: groupRow.implicitWidth + Style.space(4)
     implicitHeight: groupRow.implicitHeight + Style.space(4)
-    radius: Style.cornerRadius
+    radius: height / 2
     color: Qt.rgba(panel.foreground.r, panel.foreground.g, panel.foreground.b, 0.04)
     borderSpec: Border.flat(Qt.rgba(panel.foreground.r, panel.foreground.g, panel.foreground.b, 0.10), 1)
 
@@ -362,6 +362,7 @@ Item {
   }
 
   component ControlRow: CursorSurface {
+    radius: root.look.rowRadius
     id: controlRow
     required property var panel
     required property var modelData
@@ -446,6 +447,7 @@ Item {
 
           ToggleSwitch {
             id: toggleSwitch
+            rounded: true
             visible: controlRow.isToggle
             checked: controlRow.panel.rowActive(controlRow.modelData)
             interactive: false
@@ -652,7 +654,7 @@ Item {
       width: Math.min(Style.space(430), parent.width - Style.space(32))
       height: Math.min(contentColumn.implicitHeight + Style.space(32), Style.space(670), parent.height - Style.space(32))
       color: Commons.Color.background
-      radius: Style.cornerRadius
+      radius: Style.space(8)
 
       MouseArea { anchors.fill: parent; onClicked: {} }
 
