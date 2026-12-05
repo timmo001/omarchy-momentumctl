@@ -16,7 +16,8 @@ Item {
   property bool opened: false
   readonly property color foreground: Commons.Color.foreground
   readonly property string fontFamily: Style.font.family
-  readonly property color mutedColor: Qt.darker(foreground, 1.35)
+  readonly property PanelLook look: PanelLook { foreground: root.foreground }
+  readonly property color mutedColor: look.muted
   readonly property bool connected: service !== null && service.connected
   readonly property bool controllable: connected && !service.busy
   readonly property var antiWindModes: ["off", "auto", "max"]
