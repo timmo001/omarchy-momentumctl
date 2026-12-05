@@ -18,6 +18,8 @@ Item {
   readonly property string fontFamily: Style.font.family
   readonly property PanelLook look: PanelLook { foreground: root.foreground }
   readonly property color mutedColor: look.muted
+  readonly property bool soundVisible: sectionRows("Sound").length > 0
+  readonly property bool behaviourVisible: sectionRows("Behaviour").length > 0
   readonly property bool connected: service !== null && service.connected
   readonly property bool controllable: connected && !service.busy
   readonly property var antiWindModes: ["off", "auto", "max"]
@@ -317,9 +319,8 @@ Item {
 
     width: Math.max(Style.space(28), buttonLabel.implicitWidth + Style.space(12))
     height: Style.space(24)
-    radius: height / 2
-    color: hot ? Style.hoverFillFor(panel.foreground, panel.foreground)
-      : (selected ? Style.selectedFillFor(panel.foreground, Commons.Color.accent) : "transparent")
+    radius: root.look.controlRadiusFor(height)
+    color: hot ? root.look.hover : (selected ? root.look.selectedFill : "transparent")
     borderSpec: hot ? Border.controlSpec("hover-cursor", panel.foreground, panel.foreground) : Border.none()
 
     Text {
@@ -350,9 +351,9 @@ Item {
     default property alias content: groupRow.data
     implicitWidth: groupRow.implicitWidth + Style.space(4)
     implicitHeight: groupRow.implicitHeight + Style.space(4)
-    radius: height / 2
-    color: Qt.rgba(panel.foreground.r, panel.foreground.g, panel.foreground.b, 0.04)
-    borderSpec: Border.flat(Qt.rgba(panel.foreground.r, panel.foreground.g, panel.foreground.b, 0.10), 1)
+    radius: root.look.controlRadiusFor(height)
+    color: "transparent"
+    borderSpec: Border.flat(root.look.quietBorder, 1)
 
     Row {
       id: groupRow
@@ -361,25 +362,44 @@ Item {
     }
   }
 
-  component ControlRow: CursorSurface {
-    radius: root.look.rowRadius
+  component ControlRow: Item {
     id: controlRow
     required property var panel
     required property var modelData
+    required property int index
     readonly property string rowKey: modelData.key
     readonly property bool isToggle: modelData.kind === "toggle"
     readonly property bool isPreset: modelData.kind === "preset"
     readonly property bool usable: panel.rowEnabled(modelData)
+    readonly property bool hasCursor: isToggle && panel.targetSelected(rowKey)
+    // Set by the PanelCard
+    property real indent: 0
 
-    x: Style.space(8)
-    width: Math.max(0, (parent ? parent.width : 0) - Style.space(16))
-    implicitHeight: rowContent.implicitHeight + Style.space(12)
-    hasCursor: isToggle && panel.targetSelected(rowKey)
-    foreground: panel.foreground
-    accent: panel.foreground
+    width: parent ? parent.width : 0
+    implicitHeight: Math.max(root.look.controlHeight + Style.space(8), rowContent.implicitHeight + Style.space(16))
+
+    CursorSurface {
+      id: surface
+      x: controlRow.indent
+      width: controlRow.width - controlRow.indent * 2
+      height: controlRow.height
+      radius: root.look.rowRadius
+      hasCursor: controlRow.hasCursor
+      foreground: controlRow.panel.foreground
+      accent: controlRow.panel.foreground
+    }
+
+    Rectangle {
+      visible: controlRow.index > 0 && !controlRow.hasCursor
+      anchors.top: surface.top
+      anchors.left: surface.left
+      anchors.right: surface.right
+      height: 1
+      color: root.look.line
+    }
 
     MouseArea {
-      anchors.fill: parent
+      anchors.fill: surface
       hoverEnabled: true
       enabled: controlRow.isToggle && controlRow.usable
       cursorShape: controlRow.panel.controllable ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -389,8 +409,8 @@ Item {
 
     Column {
       id: rowContent
-      anchors.left: parent.left
-      anchors.right: parent.right
+      anchors.left: surface.left
+      anchors.right: surface.right
       anchors.verticalCenter: parent.verticalCenter
       anchors.leftMargin: Style.space(8)
       anchors.rightMargin: Style.space(8)
@@ -456,23 +476,23 @@ Item {
             foreground: controlRow.panel.foreground
           }
 
-          ControlGroup {
+          PanelSegmented {
             id: modes
             visible: !controlRow.isToggle && !controlRow.isPreset
-            panel: controlRow.panel
-
-            Repeater {
-              model: controlRow.isToggle || controlRow.isPreset ? [] : controlRow.modelData.choices
-
-              ControlButton {
-                required property string modelData
-                panel: controlRow.panel
-                label: controlRow.panel.optionLabel(controlRow.modelData, modelData)
-                targetKey: controlRow.rowKey + ":" + modelData
-                selected: controlRow.panel.connected && controlRow.panel.service[controlRow.modelData.property] === modelData
-                onClicked: controlRow.panel.setChoice(controlRow.modelData, modelData)
-              }
+            look: root.look
+            foreground: controlRow.panel.foreground
+            fontFamily: controlRow.panel.fontFamily
+            opacity: controlRow.panel.connected ? 1 : 0.5
+            options: controlRow.isToggle || controlRow.isPreset ? [] : controlRow.modelData.choices.map(function(choice) {
+              return { value: choice, label: controlRow.panel.optionLabel(controlRow.modelData, choice) }
+            })
+            value: controlRow.panel.connected && !controlRow.isToggle && !controlRow.isPreset ? String(controlRow.panel.service[controlRow.modelData.property]) : ""
+            cursorValue: {
+              var prefix = controlRow.rowKey + ":"
+              return controlRow.panel.cursorKey.indexOf(prefix) === 0 ? controlRow.panel.cursorKey.substring(prefix.length) : ""
             }
+            onPicked: function(choice) { if (controlRow.panel.controllable) controlRow.panel.setChoice(controlRow.modelData, choice) }
+            onOptionHovered: function(choice) { controlRow.panel.select(controlRow.rowKey + ":" + choice) }
           }
 
           ControlGroup {
@@ -695,6 +715,7 @@ Item {
               spacing: Style.space(12)
 
               PanelHeader {
+                look: root.look
                 title: filterController.filterText || strings.t("panel.title")
                 meta: root.heroMeta()
                 foreground: root.foreground
@@ -705,7 +726,7 @@ Item {
                     text: String.fromCodePoint(root.connected ? 0xf02cb : 0xf07ce)
                     color: root.foreground
                     font.family: root.fontFamily
-                    font.pixelSize: Style.font.display
+                    font.pixelSize: Style.font.title
                   }
                 }
                 trailingControl: Component {
@@ -730,9 +751,9 @@ Item {
                 }
               }
 
-              Column {
-                width: parent.width
-                spacing: Style.space(2)
+              PanelCard {
+                look: root.look
+                foreground: root.foreground
 
                 SectionHeading {
                   id: noiseHeading
@@ -748,8 +769,6 @@ Item {
                   onRefreshRequested: if (root.service) root.service.refresh()
                 }
 
-                Item { width: 1; height: Style.space(4) }
-
                 Repeater {
                   id: noiseRepeater
                   model: root.sectionRows("Noise control")
@@ -757,18 +776,16 @@ Item {
                 }
               }
 
-              Column {
-                visible: root.sectionRows("Sound").length > 0
-                width: parent.width
-                spacing: Style.space(2)
+              PanelCard {
+                visible: root.soundVisible
+                look: root.look
+                foreground: root.foreground
 
                 SectionHeading {
                   title: strings.t("section.sound")
                   foreground: root.foreground
                   fontFamily: root.fontFamily
                 }
-
-                Item { width: 1; height: Style.space(4) }
 
                 Repeater {
                   id: soundRepeater
@@ -777,18 +794,16 @@ Item {
                 }
               }
 
-              Column {
-                visible: root.sectionRows("Behaviour").length > 0
-                width: parent.width
-                spacing: Style.space(2)
+              PanelCard {
+                visible: root.behaviourVisible
+                look: root.look
+                foreground: root.foreground
 
                 SectionHeading {
                   title: strings.t("section.behaviour")
                   foreground: root.foreground
                   fontFamily: root.fontFamily
                 }
-
-                Item { width: 1; height: Style.space(4) }
 
                 Repeater {
                   id: behaviourRepeater
@@ -797,15 +812,14 @@ Item {
                 }
               }
 
-              Text {
+              EmptyState {
                 visible: filterController.filterText !== "" && filterController.count === 0
-                width: parent.width
-                text: strings.t("panel.noMatches").arg(filterController.filterText)
-                textFormat: Text.PlainText
-                color: root.mutedColor
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.body
+                look: root.look
+                foreground: root.foreground
+                fontFamily: root.fontFamily
+                fontSize: Style.font.body
                 horizontalAlignment: Text.AlignHCenter
+                text: strings.t("panel.noMatches").arg(filterController.filterText)
               }
             }
           }

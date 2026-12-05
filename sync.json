@@ -3,6 +3,11 @@
     "filterable-panel": ".",
     "panel-flickable": ".",
     "panel-header": ".",
-    "section-heading": "."
+    "section-heading": ".",
+    "panel-card": ".",
+    "panel-segmented": ".",
+    "setting-row": ".",
+    "empty-state": ".",
+    "stepper": "."
   }
 }
