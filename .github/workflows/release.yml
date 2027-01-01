@@ -39,7 +39,6 @@ jobs:
       package-name: momentum
       entrypoint: src/index.ts
       package-config: .scripts/linux/nfpm.yaml
-      bun-version: 1.4.2
       smoke-test-arguments: |-
         --help
         --version
